@@ -6,6 +6,11 @@ CMakeCache.txt
 CMakeFiles/
 _deps/
 
+# WebView UI
+ui/node_modules/
+ui/dist/
+ui/.juce-webview
+
 # macOS
 .DS_Store
 
