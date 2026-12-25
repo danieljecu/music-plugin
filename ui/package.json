@@ -1,0 +1,22 @@
+{
+  "name": "empty-plugin-ui",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@juce-framework/webview": "file:.juce-webview",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "esbuild": "^0.28.1",
+    "typescript": "^5.8.3"
+  },
+  "scripts": {
+    "dev": "node build.mjs --serve",
+    "build": "npm run typecheck && node build.mjs",
+    "typecheck": "tsc --noEmit"
+  }
+}

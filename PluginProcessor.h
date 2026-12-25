@@ -6,6 +6,9 @@
 class AudioPluginAudioProcessor final : public juce::AudioProcessor
 {
 public:
+    static constexpr const char* gainParamId   = "gain";
+    static constexpr const char* bypassParamId = "bypass";
+
     //==============================================================================
     AudioPluginAudioProcessor();
     ~AudioPluginAudioProcessor() override;
@@ -18,6 +21,8 @@ public:
 
     void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
     using AudioProcessor::processBlock;
+
+    juce::AudioProcessorParameter* getBypassParameter() const override;
 
     //==============================================================================
     juce::AudioProcessorEditor* createEditor() override;
@@ -42,7 +47,15 @@ public:
     void getStateInformation (juce::MemoryBlock& destData) override;
     void setStateInformation (const void* data, int sizeInBytes) override;
 
+    juce::AudioProcessorValueTreeState apvts;
+
 private:
+    static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
+
+    std::atomic<float>* gainDbParam  = nullptr;
+    std::atomic<float>* bypassParam  = nullptr;
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> gainSmoothed;
+
     //==============================================================================
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (AudioPluginAudioProcessor)
 };
