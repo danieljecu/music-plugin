@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as Juce from "@juce-framework/webview";
 
 export const CONTROL_PARAM_INDEX_ATTR = "controlparameterindex";
@@ -9,6 +9,27 @@ export interface SliderFallback {
   start: number;
   end: number;
   defaultValue: number;
+  interval: number;
+}
+
+function clampNormalised(value: number): number {
+  return Math.min(1, Math.max(0, value));
+}
+
+function snapNormalised(
+  value: number,
+  start: number,
+  end: number,
+  interval: number,
+): number {
+  const clamped = clampNormalised(value);
+  const span = end - start;
+  if (span === 0 || interval <= 0) {
+    return clamped;
+  }
+  const scaled = start + clamped * span;
+  const snapped = Math.round(scaled / interval) * interval;
+  return clampNormalised((snapped - start) / span);
 }
 
 export function isJuceHost(): boolean {
@@ -43,10 +64,15 @@ export function useJuceSlider(identifier: string, fallback: SliderFallback) {
   const [properties, setProperties] = useState(() => ({
     start: connected ? sliderState.properties.start : fallback.start,
     end: connected ? sliderState.properties.end : fallback.end,
+    interval:
+      connected && sliderState.properties.interval > 0
+        ? sliderState.properties.interval
+        : fallback.interval,
     label: connected ? sliderState.properties.label : fallback.label,
     name: connected ? sliderState.properties.name || fallback.name : fallback.name,
     parameterIndex: connected ? sliderState.properties.parameterIndex : -1,
   }));
+  const pointerGestureActive = useRef(false);
 
   useEffect(() => {
     if (!connected) return;
@@ -58,6 +84,10 @@ export function useJuceSlider(identifier: string, fallback: SliderFallback) {
       setProperties({
         start: sliderState.properties.start,
         end: sliderState.properties.end,
+        interval:
+          sliderState.properties.interval > 0
+            ? sliderState.properties.interval
+            : fallback.interval,
         label: sliderState.properties.label,
         name: sliderState.properties.name || fallback.name,
         parameterIndex: sliderState.properties.parameterIndex,
@@ -68,7 +98,7 @@ export function useJuceSlider(identifier: string, fallback: SliderFallback) {
       sliderState.valueChangedEvent.removeListener(valueId);
       sliderState.propertiesChangedEvent.removeListener(propsId);
     };
-  }, [connected, sliderState, fallback.name]);
+  }, [connected, sliderState, fallback.name, fallback.interval]);
 
   const scaledValue = connected
     ? sliderState.getScaledValue()
@@ -76,30 +106,48 @@ export function useJuceSlider(identifier: string, fallback: SliderFallback) {
 
   const setValue = useCallback(
     (nextNormalised: number) => {
-      const clamped = Math.min(1, Math.max(0, nextNormalised));
-      setNormalised(clamped);
-      if (connected) {
-        sliderState.setNormalisedValue(clamped);
+      const snapped = snapNormalised(
+        nextNormalised,
+        properties.start,
+        properties.end,
+        properties.interval,
+      );
+      setNormalised(snapped);
+      if (!connected) {
+        return;
+      }
+
+      // Keyboard and other non-pointer edits still need a complete host gesture.
+      const closeGesture = !pointerGestureActive.current;
+      if (closeGesture) {
+        sliderState.sliderDragStarted();
+      }
+      sliderState.setNormalisedValue(snapped);
+      if (closeGesture) {
+        sliderState.sliderDragEnded();
       }
     },
-    [connected, sliderState],
+    [connected, sliderState, properties.start, properties.end, properties.interval],
   );
 
   const dragStarted = useCallback(() => {
+    pointerGestureActive.current = true;
     if (connected) sliderState.sliderDragStarted();
   }, [connected, sliderState]);
 
   const dragEnded = useCallback(() => {
+    if (!pointerGestureActive.current) {
+      return;
+    }
+    pointerGestureActive.current = false;
     if (connected) sliderState.sliderDragEnded();
   }, [connected, sliderState]);
 
   const reset = useCallback(() => {
     const span = properties.end - properties.start;
     const defaultNorm = span === 0 ? 0 : (fallback.defaultValue - properties.start) / span;
-    if (connected) sliderState.sliderDragStarted();
     setValue(defaultNorm);
-    if (connected) sliderState.sliderDragEnded();
-  }, [connected, sliderState, properties.start, properties.end, fallback.defaultValue, setValue]);
+  }, [properties.start, properties.end, fallback.defaultValue, setValue]);
 
   return {
     connected,

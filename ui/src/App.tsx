@@ -15,6 +15,7 @@ export default function App() {
     start: -24,
     end: 6,
     defaultValue: 0,
+    interval: 0.1,
   });
 
   const bypass = useJuceToggle("bypass", "Bypass");
@@ -57,7 +58,12 @@ export default function App() {
               aria-label="Gain"
               min={0}
               max={1}
-              step={0.001}
+              step={
+                gain.properties.end === gain.properties.start
+                  ? 1
+                  : gain.properties.interval /
+                    (gain.properties.end - gain.properties.start)
+              }
               value={gain.normalised}
               style={{ "--fill": fillPercent } as CSSProperties}
               onPointerDown={gain.dragStarted}
